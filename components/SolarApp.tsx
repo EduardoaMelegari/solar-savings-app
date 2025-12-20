@@ -233,11 +233,7 @@ export function SolarApp() {
         <div className="min-h-screen bg-slate-50 text-slate-900 font-sans">
             <header className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between sticky top-0 z-10 shadow-sm">
                 <div className="flex items-center gap-2">
-                    <Sun className="w-8 h-8 text-yellow-500 fill-yellow-500 animate-pulse" />
-                    <h1 className="text-2xl font-bold tracking-tight text-slate-900 hidden sm:block">
-                        Solar
-                        <span className="text-green-600">Savings</span>
-                    </h1>
+                    <img src="/solturi.svg" alt="Solturi" className="h-10 w-auto" />
                 </div>
 
                 <div className="flex items-center gap-2">

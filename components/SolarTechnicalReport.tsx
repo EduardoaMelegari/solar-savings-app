@@ -35,6 +35,7 @@ export const SolarTechnicalReport = React.forwardRef<HTMLDivElement, SolarTechni
                         <p className="text-slate-500 text-sm mt-1">Análise de Compensação - Grupo A</p>
                     </div>
                     <div className="text-right">
+                        <img src="/solturi.svg" alt="Solturi" className="h-8 mb-1 ml-auto" />
                         <p className="text-xs text-slate-400">Gerado em {new Date().toLocaleDateString()}</p>
                     </div>
                 </div>

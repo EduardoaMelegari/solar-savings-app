@@ -15,7 +15,8 @@ import {
     ResponsiveContainer,
     LineChart,
     Line,
-    ReferenceLine
+    ReferenceLine,
+    Cell
 } from "recharts";
 
 interface SolarChartsProps {
@@ -24,9 +25,31 @@ interface SolarChartsProps {
 }
 
 export function SolarCharts({ monthlyData, aggregateResult }: SolarChartsProps) {
-    const trendData = monthlyData.map(m => {
+    let previousConsumption = 0;
+
+    const trendData = monthlyData.map((m, index) => {
         const calcData = m.isPreSolar ? { ...m, generation: 0, injected: 0 } : m;
         const res = calculateSolarSavings(calcData);
+
+        const currentConsumption = res.totalConsumption;
+
+        // Determine color: Red if consumption increased, Green if stable/decreased
+        // First month is neutral (or green)
+        let fill = "#22c55e"; // Green default
+        let isIncrease = false;
+        let changePct = 0;
+
+        if (index > 0) {
+            if (currentConsumption > previousConsumption) {
+                fill = "#ef4444"; // Red
+                isIncrease = true;
+            }
+            if (previousConsumption > 0) {
+                changePct = ((currentConsumption - previousConsumption) / previousConsumption) * 100;
+            }
+        }
+
+        previousConsumption = currentConsumption;
 
         const label = `${getMonthName(m.month).substr(0, 3)}/${m.year}`;
 
@@ -36,12 +59,63 @@ export function SolarCharts({ monthlyData, aggregateResult }: SolarChartsProps) 
             "Sem Solar": res.costWithoutSolar,
             "Com Solar": res.costWithSolar,
             "Economia": res.savings,
-            isPreSolar: m.isPreSolar
+            "Consumo": currentConsumption,
+            isPreSolar: m.isPreSolar,
+            fill: fill,
+            changePct: changePct
         };
     });
 
     return (
         <div className="grid grid-cols-1 gap-6 mt-6">
+            {/* Consumption Trend Bar Chart */}
+            <Card>
+                <CardHeader>
+                    <CardTitle className="text-lg">Evolução de Consumo (kWh)</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <div className="h-[300px] w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                            <BarChart data={trendData}>
+                                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                                <XAxis dataKey="name" />
+                                <YAxis />
+                                <Tooltip
+                                    formatter={(value: number, name: string) => {
+                                        if (name === "Consumo") return [`${Math.round(value)} kWh`, "Consumo Total"];
+                                        return [formatCurrency(value), name];
+                                    }}
+                                    labelFormatter={(label, payload) => {
+                                        if (payload && payload.length > 0) {
+                                            const data = payload[0].payload;
+                                            const trend = data.changePct !== 0
+                                                ? ` (${data.changePct > 0 ? '+' : ''}${data.changePct.toFixed(1)}%)`
+                                                : '';
+                                            return `${data.fullLabel}${trend}`;
+                                        }
+                                        return label;
+                                    }}
+                                    cursor={{ fill: 'transparent' }}
+                                />
+                                <Legend />
+                                <Bar
+                                    dataKey="Consumo"
+                                    name="Consumo Total"
+                                    radius={[4, 4, 0, 0]}
+                                    isAnimationActive={true}
+                                >
+                                    {
+                                        trendData.map((entry, index) => (
+                                            <Cell key={`cell-${index}`} fill={entry.fill} />
+                                        ))
+                                    }
+                                </Bar>
+                            </BarChart>
+                        </ResponsiveContainer>
+                    </div>
+                </CardContent>
+            </Card>
+
             {/* Trend Bar Chart */}
             <Card>
                 <CardHeader>

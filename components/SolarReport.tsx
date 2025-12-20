@@ -2,7 +2,7 @@ import React from "react";
 import { formatCurrency, formatNumber, calculateSolarSavings } from "@/lib/calculations";
 import { MonthlyData, AggregateResult, ClientData, getMonthName } from "@/types";
 import {
-    BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend, ResponsiveContainer,
+    BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend,
     PieChart, Pie, Cell, LabelList
 } from "recharts";
 
@@ -27,13 +27,39 @@ export const SolarReport = React.forwardRef<HTMLDivElement, SolarReportProps>(
         });
 
         // Chart Data
-        const trendData = monthlyDetails.map(m => {
+        // Chart Data
+        let previousConsumption = 0;
+        const trendData = monthlyDetails.map((m, index) => {
             const pct = m.costWithoutSolar > 0 ? ((m.costWithoutSolar - m.costWithSolar) / m.costWithoutSolar) * 100 : 0;
+            const currentConsumption = m.totalConsumption;
+
+            // Color Logic
+            let fill = "#22c55e"; // Green default
+            let isIncrease = false;
+            let changeLabel = "";
+
+            if (index > 0) {
+                if (currentConsumption > previousConsumption) {
+                    fill = "#ef4444"; // Red
+                    isIncrease = true;
+                }
+                if (previousConsumption > 0) {
+                    const changePct = ((currentConsumption - previousConsumption) / previousConsumption) * 100;
+                    if (Math.abs(changePct) > 1) { // Only show significant changes
+                        changeLabel = `${changePct > 0 ? '+' : ''}${changePct.toFixed(0)}%`;
+                    }
+                }
+            }
+            previousConsumption = currentConsumption;
+
             return {
                 name: `${getMonthName(m.month).substr(0, 3)}/${m.year}`,
                 "Sem Solar": m.costWithoutSolar,
                 "Com Solar": m.costWithSolar,
-                savingsLabel: `${pct.toFixed(0)}%`
+                savingsLabel: `${pct.toFixed(0)}%`,
+                "Consumo": currentConsumption,
+                fill: fill,
+                changeLabel: changeLabel
             };
         });
 
@@ -75,22 +101,22 @@ export const SolarReport = React.forwardRef<HTMLDivElement, SolarReportProps>(
         }, [monthlyDetails, clientData.units, aggregateResult.totalSavings]);
 
         return (
-            <div ref={ref} className="p-8 bg-white text-slate-900 w-full max-w-[210mm] mx-auto print:max-w-none print:mx-0">
+            <div ref={ref} className="p-4 bg-white text-slate-900 w-full max-w-[210mm] mx-auto print:max-w-none print:mx-0">
 
                 {/* Header */}
-                <div className="border-b-2 border-slate-800 pb-4 mb-8 flex justify-between items-end">
+                <div className="border-b-2 border-slate-800 pb-4 mb-4 flex justify-between items-end">
                     <div>
-                        <h1 className="text-3xl font-bold text-slate-900 uppercase tracking-wider">Relatório de Economia</h1>
+                        <h1 className="text-3xl font-bold text-slate-900 uppercase tracking-wider">RELATÓRIO USINA FOTOVOLTAICA</h1>
                         <p className="text-slate-500 mt-1">Simulação de Energia Solar</p>
                     </div>
                     <div className="text-right">
-                        <p className="text-sm font-bold text-green-600 text-xl">SolarSavings</p>
+                        <img src="/solturi.svg" alt="Solturi" className="h-8 mb-1 ml-auto" />
                         <p className="text-xs text-slate-400">Gerado em {new Date().toLocaleDateString()}</p>
                     </div>
                 </div>
 
                 {/* Client Info */}
-                <div className="bg-slate-50 p-4 rounded-lg border border-slate-200 mb-8 grid grid-cols-2 gap-4">
+                <div className="bg-slate-50 p-4 rounded-lg border border-slate-200 mb-4 grid grid-cols-2 gap-4">
                     <div>
                         <p className="text-xs uppercase text-slate-500 font-bold mb-1">Cliente</p>
                         <p className="font-semibold text-lg">{clientData.name || "N/A"}</p>
@@ -106,7 +132,7 @@ export const SolarReport = React.forwardRef<HTMLDivElement, SolarReportProps>(
                 </div>
 
                 {/* Executive Summary */}
-                <div className="mb-8">
+                <div className="mb-4">
                     <h2 className="text-xl font-bold border-l-4 border-green-500 pl-3 mb-4">Resumo do Período ({monthlyDetails.length} meses)</h2>
                     <div className="grid grid-cols-3 gap-6">
                         <div className="text-center p-4 border rounded bg-green-50 border-green-100">
@@ -125,7 +151,7 @@ export const SolarReport = React.forwardRef<HTMLDivElement, SolarReportProps>(
                 </div>
 
                 {/* Plant Performance Breakdown */}
-                <div className="mb-8 break-inside-avoid">
+                <div className="mb-4 break-inside-avoid">
                     <h3 className="text-sm font-bold text-slate-500 mb-2 uppercase">Desempenho por Usina</h3>
                     <table className="w-full text-sm border-collapse border border-slate-200 rounded-lg overflow-hidden">
                         <thead className="bg-slate-50">
@@ -149,43 +175,75 @@ export const SolarReport = React.forwardRef<HTMLDivElement, SolarReportProps>(
                     </table>
                 </div>
 
+
                 {/* Charts Section - Forced height for print */}
-                <div className="grid grid-cols-2 gap-8 mb-8 break-inside-avoid">
-                    <div>
-                        <h3 className="text-sm font-bold text-slate-500 mb-2 uppercase text-center">Comparativo Financeiro</h3>
-                        <div className="h-[250px] border rounded p-2 flex justify-center items-center">
-                            <BarChart width={300} height={230} data={trendData}>
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                                <XAxis dataKey="name" fontSize={10} />
-                                <YAxis tickFormatter={(val) => `R$${val}`} fontSize={10} />
-                                <Legend wrapperStyle={{ fontSize: '10px' }} />
-                                <Bar dataKey="Sem Solar" fill="#ef4444" isAnimationActive={false} />
-                                <Bar dataKey="Com Solar" fill="#22c55e" isAnimationActive={false}>
-                                    <LabelList dataKey="savingsLabel" position="top" style={{ fontSize: '9px', fill: '#15803d', fontWeight: 'bold' }} />
-                                </Bar>
-                            </BarChart>
+                <div className="mb-8 break-inside-avoid">
+                    <div className="grid grid-cols-2 gap-8 mb-6">
+                        <div>
+                            <h3 className="text-sm font-bold text-slate-500 mb-2 uppercase text-center">Comparativo Financeiro</h3>
+                            <div className="h-[200px] border rounded p-2 flex justify-center items-center">
+                                <BarChart width={300} height={180} data={trendData}>
+                                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                                    <XAxis dataKey="name" fontSize={10} />
+                                    <YAxis tickFormatter={(val) => `R$${val}`} fontSize={10} />
+                                    <Legend wrapperStyle={{ fontSize: '10px' }} />
+                                    <Bar dataKey="Sem Solar" fill="#ef4444" isAnimationActive={false} />
+                                    <Bar dataKey="Com Solar" fill="#22c55e" isAnimationActive={false}>
+                                        <LabelList dataKey="savingsLabel" position="top" style={{ fontSize: '9px', fill: '#15803d', fontWeight: 'bold' }} />
+                                    </Bar>
+                                </BarChart>
+                            </div>
+                        </div>
+                        <div>
+                            <h3 className="text-sm font-bold text-slate-500 mb-2 uppercase text-center">Distribuição de Energia (kWh)</h3>
+                            <div className="h-[200px] border rounded p-2 flex justify-center items-center">
+                                <PieChart width={300} height={180}>
+                                    <Pie
+                                        data={pieData}
+                                        cx="50%"
+                                        cy="50%"
+                                        outerRadius={50}
+                                        fill="#8884d8"
+                                        dataKey="value"
+                                        label={{ fontSize: 9 }}
+                                        isAnimationActive={false}
+                                    >
+                                        {pieData.map((entry, index) => (
+                                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                        ))}
+                                    </Pie>
+                                    <Legend wrapperStyle={{ fontSize: '10px' }} />
+                                </PieChart>
+                            </div>
                         </div>
                     </div>
+
+                    {/* New Consumption Chart */}
                     <div>
-                        <h3 className="text-sm font-bold text-slate-500 mb-2 uppercase text-center">Distribuição de Energia (kWh)</h3>
-                        <div className="h-[250px] border rounded p-2 flex justify-center items-center">
-                            <PieChart width={300} height={230}>
-                                <Pie
-                                    data={pieData}
-                                    cx="50%"
-                                    cy="50%"
-                                    outerRadius={80}
-                                    fill="#8884d8"
-                                    dataKey="value"
-                                    label
+                        <h3 className="text-sm font-bold text-slate-500 mb-2 uppercase text-center">Evolução do Consumo (kWh)</h3>
+                        <div className="h-[200px] border rounded p-2 flex justify-center items-center">
+                            <BarChart width={600} height={180} data={trendData}>
+                                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                                <XAxis dataKey="name" fontSize={10} />
+                                <YAxis fontSize={10} />
+                                <Legend wrapperStyle={{ fontSize: '10px' }} />
+                                <Bar
+                                    dataKey="Consumo"
+                                    name="Consumo Total (kWh)"
                                     isAnimationActive={false}
                                 >
-                                    {pieData.map((entry, index) => (
-                                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                                    ))}
-                                </Pie>
-                                <Legend wrapperStyle={{ fontSize: '10px' }} />
-                            </PieChart>
+                                    {
+                                        trendData.map((entry, index) => (
+                                            <Cell key={`cell-${index}`} fill={entry.fill} />
+                                        ))
+                                    }
+                                    <LabelList
+                                        dataKey="changeLabel"
+                                        position="top"
+                                        style={{ fontSize: '9px', fontWeight: 'bold' }}
+                                    />
+                                </Bar>
+                            </BarChart>
                         </div>
                     </div>
                 </div>
@@ -232,9 +290,7 @@ export const SolarReport = React.forwardRef<HTMLDivElement, SolarReportProps>(
                     </table>
                 </div>
 
-                <div className="mt-12 pt-8 border-t text-center text-xs text-slate-400">
-                    <p>Relatório gerado automaticamente por SolarSavings App.</p>
-                </div>
+
 
             </div>
         );
